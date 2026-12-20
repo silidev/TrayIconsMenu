@@ -2,6 +2,8 @@
 
 Windows system tray utility that displays all active notification-area icons (both visible and hidden in the overflow area) in one clean, alphabetically sorted, searchable popup menu.
 
+![TrayIconsMenu alphabetically sorted, searchable Windows 10 system tray popup](assets/screenshot.png)
+
 ## Motivation
 
 With many background tools running, finding a specific icon in Windows' unsorted system tray and overflow flyout becomes tedious. I built TrayIconsMenu because Windows has no built-in alphabetical tray overview — clicking one tray icon opens an alphabetical list with real app icons, instant type-to-search, and direct click forwarding to the original icon.
