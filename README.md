@@ -50,3 +50,6 @@ Settings are stored in `%LOCALAPPDATA%\TrayIconsMenu\config.json` (created autom
 - `maxVisibleItems`: `0` (default) sizes the popup dynamically to fit all entries up to the monitor's work area; set a positive number to cap visible rows.
 - `popupWidth`: Minimum popup width in pixels (expands automatically for long labels up to the monitor width).
 - `showProcessName`: Show the process name on the right when it differs from the tooltip title.
+
+## More Tools
+- Browse all my open-source Windows & Antigravity tools at [silidev.github.io](https://silidev.github.io/).
