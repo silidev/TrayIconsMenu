@@ -55,6 +55,7 @@ class TrayIconsMenuApp:
         self._config: AppConfig = load_config(self._config_path)
         self._hwnd: int = 0
         self._hicon: int = create_app_icon()
+        self._use_guid: bool = True
         self._popup: TrayPopupWindow | None = None
         self._hotkey_registered: bool = False
         self._taskbar_created_msg = int(user32.RegisterWindowMessageW("TaskbarCreated"))
@@ -88,12 +89,26 @@ class TrayIconsMenuApp:
         nid.cbSize = ctypes.sizeof(NOTIFYICONDATAW)
         nid.hWnd = self._hwnd
         nid.uID = 1
-        nid.uFlags = flags | NIF_GUID
+        nid.uFlags = flags | (NIF_GUID if self._use_guid else 0)
         nid.uCallbackMessage = WM_TRAYICON
         nid.hIcon = self._hicon
         nid.szTip = "TrayIconsMenu — Alphabetical Tray Overview"
-        nid.guidItem = (ctypes.c_byte * 16).from_buffer_copy(_TRAY_GUID.bytes_le)
+        if self._use_guid:
+            nid.guidItem = (ctypes.c_byte * 16).from_buffer_copy(_TRAY_GUID.bytes_le)
         return nid
+
+    def _add_tray_icon(self) -> bool:
+        if self._use_guid:
+            stale = self._build_nid(0)
+            shell32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(stale))
+        nid = self._build_nid(NIF_MESSAGE | NIF_ICON | NIF_TIP)
+        if shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid)):
+            return True
+        if self._use_guid:
+            self._use_guid = False
+            nid_fallback = self._build_nid(NIF_MESSAGE | NIF_ICON | NIF_TIP)
+            return bool(shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid_fallback)))
+        return False
 
     def _open_popup(self) -> None:
         self._reload_config()
@@ -130,8 +145,7 @@ class TrayIconsMenuApp:
 
     def _wndproc(self, hwnd: int, msg: int, wparam: int, lparam: int) -> int:
         if msg == self._taskbar_created_msg:
-            nid = self._build_nid(NIF_MESSAGE | NIF_ICON | NIF_TIP)
-            shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid))
+            self._add_tray_icon()
             return 0
         if msg == WM_HOTKEY and wparam == _HOTKEY_ID:
             self._open_popup()
@@ -156,6 +170,9 @@ class TrayIconsMenuApp:
         """Start the Win32 message loop; returns 0 on normal exit."""
         mutex = kernel32.CreateMutexW(None, True, "Local\\TrayIconsMenu_TrayMutex")
         if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+            existing = user32.FindWindowW("TrayIconsMenuTrayWindow", None)
+            if existing:
+                user32.PostMessageW(existing, WM_TRAYICON, 1, WM_LBUTTONUP)
             if mutex:
                 kernel32.CloseHandle(mutex)
             return 0
@@ -175,9 +192,9 @@ class TrayIconsMenuApp:
             )
         )
         self._popup = TrayPopupWindow()
-        nid = self._build_nid(NIF_MESSAGE | NIF_ICON | NIF_TIP)
-        shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid))
-        promote_tray_icon(f"{{{_TRAY_GUID}}}")
+        self._add_tray_icon()
+        if self._use_guid:
+            promote_tray_icon(f"{{{_TRAY_GUID}}}")
         self._sync_hotkey()
 
         msg = wintypes.MSG()
